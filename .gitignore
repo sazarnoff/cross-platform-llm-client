@@ -87,3 +87,6 @@ local_plugins/**/ios/sd_cpp_src/
 local_plugins/**/android/.cxx/
 local_plugins/**/android/build/
 reference_local_diffusion/
+
+# FVM Version Cache
+.fvm/

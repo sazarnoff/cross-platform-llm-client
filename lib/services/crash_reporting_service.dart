@@ -25,9 +25,12 @@ class CrashReportingService extends GetxService {
 
   Future<CrashReportingService> init() async {
     try {
-      if (Firebase.apps.isEmpty) {
-        await Firebase.initializeApp();
-      }
+      // Firebase is intentionally not initialized here: there is no
+      // GoogleService-Info.plist bundled, so initializeApp() would just throw.
+      // Crash reporting stays disabled until a Firebase config is added.
+      // if (Firebase.apps.isEmpty) {
+      //   await Firebase.initializeApp();
+      // }
       _packageInfo = await PackageInfo.fromPlatform();
       if (Platform.isAndroid) {
         _androidInfo = await DeviceInfoPlugin().androidInfo;

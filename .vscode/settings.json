@@ -1,3 +1,4 @@
 {
-    "git.autoRepositoryDetection": false
+  "git.autoRepositoryDetection": false,
+  "dart.flutterSdkPath": ".fvm/versions/3.38.4"
 }

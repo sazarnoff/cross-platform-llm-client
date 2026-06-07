@@ -4,7 +4,8 @@ import 'dart:ui';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:get/get.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 // import 'firebase_options.dart';
@@ -29,7 +30,10 @@ import 'core/constants.dart';
 void main() {
   final appLogBuffer = <String>[];
 
-  runZonedGuarded(() async {
+  // NOTE: startup intentionally runs in the ROOT zone (not runZonedGuarded).
+  // Binding + runApp must be in the root zone or the engine's warm-up frame
+  // never schedules and the first frame never paints (blank screen on iOS).
+  () async {
     WidgetsFlutterBinding.ensureInitialized();
 
     // Register logger first so everything routes to it
@@ -94,8 +98,13 @@ void main() {
       return true;
     };
     final imageNotifications = Get.put(ImageGenerationNotificationService());
-    await imageNotifications.init();
-    await imageNotifications.configureBackgroundService();
+    // This service is entirely Android-gated internally; its native init()
+    // (flutter_local_notifications) blocks the first frame on iOS, so only run
+    // it on Android. The service's methods all no-op on other platforms.
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      await imageNotifications.init();
+      await imageNotifications.configureBackgroundService();
+    }
     Get.put(ServerController(), permanent: true);
     Get.put(ModelController());
 
@@ -111,27 +120,7 @@ void main() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       settingsController.setThemeMode(settingsController.themeMode.value);
     });
-  }, (error, stack) async {
-    if (Get.isRegistered<AppLogService>()) {
-      Get.find<AppLogService>().error(
-        'Uncaught zone error: $error',
-        details: stack.toString(),
-      );
-    }
-    if (Get.isRegistered<CrashReportingService>()) {
-      await Get.find<CrashReportingService>()
-          .recordFatal(error, stack, reason: 'run_zoned_guarded');
-    }
-  }, zoneSpecification: ZoneSpecification(
-    print: (self, parent, zone, line) {
-      if (Get.isRegistered<AppLogService>()) {
-        Get.find<AppLogService>().info(line);
-      } else {
-        appLogBuffer.add(line);
-      }
-      parent.print(zone, line);
-    },
-  ));
+  }();
 }
 
 /// Validates that remembered models still exist on disk.
